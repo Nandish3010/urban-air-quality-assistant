@@ -49,4 +49,4 @@ function validateInput(body) {
   };
 }
 
-module.exports = { cleanText, pickAllowed, validateInput };
+module.exports = { cleanText, validateInput };

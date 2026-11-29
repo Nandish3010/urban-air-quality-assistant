@@ -13,5 +13,10 @@ server.listen(PORT, () => logger.info('Urban Air Quality Assistant listening', {
 process.on('SIGTERM', () => {
   logger.info('SIGTERM received, shutting down');
   server.close(() => process.exit(0));
-  setTimeout(() => process.exit(0), SHUTDOWN_GRACE_MS).unref();
+  setTimeout(() => process.exit(1), SHUTDOWN_GRACE_MS).unref();
+});
+
+process.on('unhandledRejection', (reason) => {
+  logger.error('unhandled rejection', { reason: String(reason) });
+  process.exit(1);
 });

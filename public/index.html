@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
-    <a class="skip" href="#results">Skip to results</a>
+    <a class="skip" href="#city">Skip to the form</a>
     <header>
       <h1>Urban Air Quality Assistant</h1>
       <p class="lead">
@@ -82,14 +82,7 @@
           Your inputs are sent to our server and Google Gemini only to generate this plan. Nothing is stored.
         </p>
       </form>
-      <div
-        id="results"
-        tabindex="-1"
-        role="region"
-        aria-label="Your air quality plan"
-        aria-live="polite"
-        aria-busy="false"
-      ></div>
+      <div id="results" tabindex="-1" role="region" aria-label="Your air quality plan" aria-busy="false"></div>
     </main>
     <script type="module" src="/js/main.mjs"></script>
   </body>

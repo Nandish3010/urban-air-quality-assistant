@@ -19,44 +19,6 @@ const SECURITY_HEADERS = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'Permissions-Policy': 'geolocation=(), camera=(), microphone=()',
 };
-
-/**
- * Send a JSON response with security headers.
- * @param {import('node:http').ServerResponse} res response
- * @param {number} status HTTP status
- * @param {object} payload body
- */
-function sendJson(res, status, payload) {
-  res.writeHead(status, { ...SECURITY_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(payload));
-}
-
-/**
- * Read and parse a size-limited JSON request body.
- * @param {import('node:http').IncomingMessage} req request
- * @returns {Promise<object>} parsed body
- */
-function readJson(req) {
-  return new Promise((resolve, reject) => {
-    let raw = '';
-    req.on('data', (chunk) => {
-      raw += chunk;
-      if (raw.length > MAX_BODY_BYTES) {
-        reject(new Error('body too large'));
-        req.destroy();
-      }
-    });
-    req.on('end', () => {
-      try {
-        resolve(JSON.parse(raw || '{}'));
-      } catch (err) {
-        reject(err);
-      }
-    });
-    req.on('error', reject);
-  });
-}
-
 const STATIC_ROUTES = {
   '/': 'index.html',
   '/styles.css': 'styles.css',
@@ -64,6 +26,59 @@ const STATIC_ROUTES = {
   '/js/render.mjs': 'js/render.mjs',
   '/js/viewModel.mjs': 'js/viewModel.mjs',
 };
+
+/** Error thrown when a request body exceeds the size limit. */
+class BodyTooLargeError extends Error {}
+
+/**
+ * Write a response head and body with the shared security headers.
+ * @param {import('node:http').ServerResponse} res response
+ * @param {number} status HTTP status
+ * @param {Record<string, string>} headers extra headers
+ * @param {string} [body] response body
+ */
+function send(res, status, headers, body) {
+  res.writeHead(status, { ...SECURITY_HEADERS, ...headers });
+  res.end(body);
+}
+
+/**
+ * Send a JSON response.
+ * @param {import('node:http').ServerResponse} res response
+ * @param {number} status HTTP status
+ * @param {object} payload body
+ */
+function sendJson(res, status, payload) {
+  send(res, status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }, JSON.stringify(payload));
+}
+
+/**
+ * Read and parse a size-limited JSON request body.
+ * @param {import('node:http').IncomingMessage} req request
+ * @returns {Promise<object>} parsed body
+ * @throws {BodyTooLargeError} when the body exceeds MAX_BODY_BYTES
+ */
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let tooLarge = false;
+    req.on('data', (chunk) => {
+      size += Buffer.byteLength(chunk);
+      if (size > MAX_BODY_BYTES) tooLarge = true;
+      else chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (tooLarge) return reject(new BodyTooLargeError('body too large'));
+      try {
+        return resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+      } catch (err) {
+        return reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
 
 /**
  * Serve one of the whitelisted static files (no path traversal possible).
@@ -79,9 +94,11 @@ function serveStatic(urlPath, res) {
     'Content-Type': CONTENT_TYPES[path.extname(file)],
     'Cache-Control': 'public, max-age=300',
   };
-  res.writeHead(200, headers);
-  fs.createReadStream(path.join(PUBLIC_DIR, file)).pipe(res);
+  const stream = fs.createReadStream(path.join(PUBLIC_DIR, file));
+  stream.on('error', () => sendJson(res, 500, { error: 'Could not read file.' }));
+  stream.on('open', () => res.writeHead(200, headers));
+  stream.pipe(res);
   return true;
 }
 
-module.exports = { sendJson, readJson, serveStatic };
+module.exports = { sendJson, readJson, serveStatic, BodyTooLargeError };

@@ -1,25 +1,34 @@
 'use strict';
 
-const LIST_FIELDS = {
-  daily_routines: ['title', 'action', 'impact'],
-  indoor_hacks: ['title', 'action', 'impact'],
-  alternatives: ['instead_of', 'switch_to', 'impact'],
-};
-const TEXT_FIELDS = ['summary', 'risk_level', 'impact_summary'];
+const { RESPONSE_SCHEMA } = require('./prompt');
 
+const { properties } = RESPONSE_SCHEMA;
+const ARRAY_KEYS = Object.keys(properties).filter((key) => properties[key].type === 'ARRAY');
+const TEXT_KEYS = Object.keys(properties).filter((key) => properties[key].type === 'STRING');
+
+/**
+ * Check a value is a non-empty string.
+ * @param {unknown} value candidate
+ * @returns {boolean} true when it is a non-empty string
+ */
 const isText = (value) => typeof value === 'string' && value.length > 0;
 
 /**
- * Check that a model response has the exact shape the UI expects.
+ * Check that a model response has the exact shape the UI expects (derived from the response schema).
  * @param {unknown} advice parsed model output
  * @returns {boolean} true when every required field is present and well typed
  */
 function isValidAdvice(advice) {
   if (!advice || typeof advice !== 'object') return false;
-  if (!TEXT_FIELDS.every((field) => isText(advice[field]))) return false;
-  return Object.entries(LIST_FIELDS).every(([key, fields]) => {
+  if (!TEXT_KEYS.every((key) => isText(advice[key]))) return false;
+  const riskLevels = properties.risk_level.enum;
+  if (!riskLevels.includes(advice.risk_level)) return false;
+  return ARRAY_KEYS.every((key) => {
+    const fields = Object.keys(properties[key].items.properties);
     const list = advice[key];
-    return Array.isArray(list) && list.length > 0 && list.every((item) => fields.every((f) => isText(item?.[f])));
+    return (
+      Array.isArray(list) && list.length > 0 && list.every((item) => fields.every((field) => isText(item?.[field])))
+    );
   });
 }
 

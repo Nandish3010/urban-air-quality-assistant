@@ -2,7 +2,7 @@
 
 > PromptWars Challenge 6: a GenAI assistant that helps families and communities navigate severe winter smog.
 
-**Live demo:** see the deployed link in the submission · **Stack:** Node.js 20 (zero dependencies), Gemini on Vertex AI, Google Cloud Run
+**Live demo:** https://urban-air-assistant-919512130399.us-central1.run.app · **Stack:** Node.js 20 (zero dependencies), Gemini on Vertex AI, Google Cloud Run
 
 ## Chosen vertical / persona
 
@@ -22,7 +22,7 @@
 ## Approach and logic
 
 - **Context-driven decisions:** advice adapts to the AQI band, home type, commute and vulnerable household members; the prompt tells the model to prioritise them.
-- **Impact explained:** the system instruction requires every suggestion to state its effect (estimated kg CO2 or PM2.5 exposure reduction) and to mark figures as estimates.
+- **Impact explained (model-estimated):** the system instruction requires every suggestion to state its effect (estimated kg CO2 or PM2.5 exposure reduction) and to mark figures as estimates.
 - **Grounded, with graceful degradation:** live readings are passed to the model. If the AQI lookup fails, the app says so and the model reasons from typical winter smog conditions rather than inventing numbers.
 - **Structured output:** `responseSchema` forces valid JSON, so the UI never parses free text.
 - **Responsible AI:** no diagnosis; symptoms are redirected to a doctor; disclaimers shown on every result.
@@ -51,16 +51,16 @@ src/vertex.js      keyless Vertex AI client (metadata-server token, cached)
 src/airQuality.js  geocoding + live AQI client
 src/advice.js      validates model output before it reaches the UI
 src/rateLimiter.js per-IP sliding window limiter
-src/logger.js      structured JSON logs (Cloud Logging compatible)
-test/              24 tests, ~99% line coverage
+src/logger.js      structured JSON logs (Cloud Logging compatible; no user text is logged)
+test/              33 tests, ~100% line coverage on `src/`
 ```
 
 ## Quality attributes
 
 - **Code quality:** small single-purpose modules, JSDoc on every function, constants in one config file, ESLint + Prettier + EditorConfig, GitHub Actions CI (lint + tests).
-- **Security:** no secrets anywhere (service-account auth, no API keys); allow-listed and length-capped input with control characters stripped; 10 KB body limit; per-IP rate limit; strict CSP with no `unsafe-inline`, plus HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`; static files served from a fixed whitelist (no path traversal); the UI uses `textContent` only; model output is schema-validated server-side and the prompt treats user fields as data; upstream errors are never leaked to the client; upstream calls have timeouts; non-root container.
+- **Security:** no secrets anywhere (service-account auth, no API keys); allow-listed and length-capped input with control characters stripped; 10 KB body limit (413 above it); per-client rate limit (keyed on the rightmost `X-Forwarded-For` entry, which Cloud Run's front end sets); strict CSP with no `unsafe-inline`, plus HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`; static files served from a fixed whitelist (no path traversal); the UI uses `textContent` only; model output is schema-validated server-side and user fields are passed to the model as a JSON `USER_DATA` object that the system instruction says to treat strictly as data (mitigates, but cannot fully rule out, prompt injection); upstream errors are never leaked to the client; upstream calls have timeouts; non-root container.
 - **Efficiency:** zero runtime dependencies, 256 MiB container, `thinkingBudget: 0` for low latency, cached OAuth token, pruned rate-limiter memory, cached static assets.
-- **Testing:** `npm test` runs 24 tests with Node's built-in runner and mocked network (validation, prompt, schema checks, rate limiter, AQI client, Vertex client incl. metadata/token caching, HTTP routes, headers, 400/429/502 paths). `npm run coverage` reports ~99% line coverage.
+- **Testing:** `npm test` runs 33 tests with Node's built-in runner and mocked network (validation, prompt, schema checks, rate limiter, AQI client, Vertex client incl. metadata/token caching, HTTP routes, headers, 400/429/502 paths). `npm run coverage` reports ~100% line coverage on `src/` (the browser DOM modules are not unit-tested; their pure view-model is).
 - **Accessibility:** semantic landmarks, explicit labels, skip link, `aria-live` results region with focus management, `role="alert"`/`status` messages, 44 px touch targets, visible focus rings, higher-contrast palette in light and dark, `prefers-reduced-motion`, responsive layout.
 
 ## Run locally
@@ -83,7 +83,9 @@ The Cloud Run service account needs the `Vertex AI User` role (the default compu
 
 ## Assumptions
 
-- Estimates (CO2, exposure reduction) are indicative, produced by the model, and labelled as such.
+- Estimates (CO2, exposure reduction) are indicative, produced by the model without a separate calculation or data source, and labelled as estimates in the UI. They are not verified figures.
+- If Gemini itself fails the user sees an error (no offline fallback plan); only the AQI lookup degrades gracefully.
+- The geocoder takes the top match for a place name, and the matched place is shown in the result so users can spot a wrong match.
 - AQI comes from a free public model-based API; it may differ from official local station readings.
 - Users are in a location the geocoder can resolve; otherwise the app falls back to general guidance.
 - General wellness guidance only, not medical advice.

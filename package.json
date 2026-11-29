@@ -1,6 +1,6 @@
 {
   "name": "urban-air-quality-assistant",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "description": "GenAI assistant that turns local air quality into low-emission daily routines, indoor air hacks and sustainable alternatives.",
   "main": "server.js",
   "scripts": {

@@ -1,10 +1,10 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { createApp } = require('../src/app');
+const { createApp, clientKey } = require('../src/app');
 
 const air = { place: 'Delhi', aqi: 200, pm25: 100, pm10: 120 };
-const advice = { summary: 'ok' };
+const { goodAdvice: advice } = require('./fixtures');
 
 /** Start an app on a random port and return its base URL plus a closer. */
 async function start(deps) {
@@ -72,4 +72,23 @@ test('POST /api/advice is rate limited', async (t) => {
   const { base, close } = await start({ getAir: async () => air, getAdvice: async () => advice, limiter: () => false });
   t.after(close);
   assert.strictEqual((await post(base, { city: 'Delhi' })).status, 429);
+});
+
+test('oversized bodies get 413', async (t) => {
+  const { base, close } = await start({ getAir: async () => air, getAdvice: async () => advice });
+  t.after(close);
+  const response = await post(base, { city: 'Delhi', notes: 'x'.repeat(20000) });
+  assert.strictEqual(response.status, 413);
+});
+
+test('clientKey uses the rightmost X-Forwarded-For entry, then the socket address', () => {
+  assert.strictEqual(clientKey({ headers: { 'x-forwarded-for': 'spoofed, 1.2.3.4' }, socket: {} }), '1.2.3.4');
+  assert.strictEqual(clientKey({ headers: {}, socket: { remoteAddress: '9.9.9.9' } }), '9.9.9.9');
+  assert.strictEqual(clientKey({ headers: {}, socket: {} }), 'unknown');
+});
+
+test('non-GET requests to static routes return 404', async (t) => {
+  const { base, close } = await start({});
+  t.after(close);
+  assert.strictEqual((await fetch(`${base}/`, { method: 'POST', body: '{}' })).status, 404);
 });

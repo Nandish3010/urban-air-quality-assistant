@@ -5,14 +5,12 @@ const DISCLAIMER =
 const NO_AIR_NOTE = 'Live air data was unavailable, so this plan assumes typical winter smog.';
 
 /**
- * Create an element with text content. Never uses innerHTML, so model output cannot inject markup.
+ * Create an element. Text is set via textContent, never innerHTML, so model output cannot inject markup.
  * @param {string} tag element name
- * @param {string} [text] text content
- * @param {string} [className] CSS class
- * @param {string} [role] ARIA role
+ * @param {{text?: string, className?: string, role?: string}} [options] text, CSS class and ARIA role
  * @returns {HTMLElement} element
  */
-export function el(tag, text, className, role) {
+function el(tag, { text, className, role } = {}) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
   if (className) node.className = className;
@@ -21,21 +19,34 @@ export function el(tag, text, className, role) {
 }
 
 /**
- * Render a titled list of suggestion cards.
+ * Build a titled section containing child nodes.
  * @param {string} title section heading
- * @param {{heading: string, detail: string, impact: string}[]} cards cards to show
+ * @param {HTMLElement} content section body
  * @returns {HTMLElement} section
  */
-function renderList(title, cards) {
-  const list = el('ul', undefined, 'list');
+function section(title, content) {
+  const node = el('section');
+  node.append(el('h2', { text: title }), content);
+  return node;
+}
+
+/**
+ * Render a list of suggestion cards.
+ * @param {{heading: string, detail: string, impact: string}[]} cards cards to show
+ * @returns {HTMLElement} list
+ */
+function cardList(cards) {
+  const list = el('ul', { className: 'list' });
   for (const card of cards) {
     const entry = el('li');
-    entry.append(el('strong', card.heading), el('div', card.detail), el('p', `Impact: ${card.impact}`, 'impact'));
+    entry.append(
+      el('strong', { text: card.heading }),
+      el('div', { text: card.detail }),
+      el('p', { text: `Impact: ${card.impact}`, className: 'impact' }),
+    );
     list.append(entry);
   }
-  const section = el('section');
-  section.append(el('h2', title), list);
-  return section;
+  return list;
 }
 
 /**
@@ -45,29 +56,47 @@ function renderList(title, cards) {
  * @returns {HTMLElement} card
  */
 function renderHeader(air, advice) {
-  const card = el('div', undefined, 'card');
-  const row = el('div', undefined, 'aqi');
+  const card = el('div', { className: 'card' });
+  const row = el('div', { className: 'aqi' });
   const reading = describeAir(air);
-  if (reading) row.append(el('strong', reading.headline), el('span', reading.detail));
-  row.append(el('span', `Risk: ${advice.risk_level}`));
-  card.append(row, el('p', advice.summary));
-  if (!reading) card.append(el('p', NO_AIR_NOTE, 'note'));
+  if (reading) row.append(el('strong', { text: reading.headline }), el('span', { text: reading.detail }));
+  row.append(el('span', { text: `Risk level: ${advice.risk_level}` }));
+  card.append(row, el('p', { text: advice.summary }));
+  if (!reading) card.append(el('p', { text: NO_AIR_NOTE, className: 'note' }));
   return card;
 }
 
 /**
- * Render the full API response into a container.
+ * Render the full API response into a container and move focus to it.
  * @param {HTMLElement} container results region
  * @param {{air: object|null, advice: object}} data API response
  */
 export function renderResults(container, { air, advice }) {
+  const summary = el('div', { text: advice.impact_summary, className: 'card' });
   container.replaceChildren(
     renderHeader(air, advice),
-    ...SECTIONS.map(([title, key]) => renderList(title, tipsToCards(advice[key]))),
-    renderList('Sustainable alternatives', swapsToCards(advice.alternatives)),
-    el('h2', 'Your overall impact'),
-    el('div', advice.impact_summary, 'card'),
-    el('p', DISCLAIMER, 'note'),
+    ...SECTIONS.map(([title, key]) => section(title, cardList(tipsToCards(advice[key])))),
+    section('Sustainable alternatives', cardList(swapsToCards(advice.alternatives))),
+    section('Your overall impact', summary),
+    el('p', { text: DISCLAIMER, className: 'note' }),
   );
   container.focus();
+}
+
+/**
+ * Show a progress message in the results region.
+ * @param {HTMLElement} container results region
+ * @param {string} message text to show
+ */
+export function renderStatus(container, message) {
+  container.replaceChildren(el('p', { text: message, role: 'status' }));
+}
+
+/**
+ * Show an error message in the results region.
+ * @param {HTMLElement} container results region
+ * @param {string} message text to show
+ */
+export function renderError(container, message) {
+  container.replaceChildren(el('p', { text: message, className: 'error', role: 'alert' }));
 }

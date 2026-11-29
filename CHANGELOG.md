@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Risk level is an enum; user data fenced as JSON in the prompt; token and env handling centralised.
+- 413 for oversized bodies, client-keyed rate limiting, safer static serving, clearer model errors.
+- Accessibility: single focus-managed results region, no double announcements.
+
 ## 1.2.0
 
 - Front end split into ES modules (view model, renderer, controller) with unit tests.

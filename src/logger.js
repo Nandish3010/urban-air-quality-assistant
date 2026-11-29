@@ -11,8 +11,14 @@ function log(severity, message, fields = {}) {
   (severity === 'ERROR' ? console.error : console.log)(line);
 }
 
-module.exports = {
-  info: (message, fields) => log('INFO', message, fields),
-  warn: (message, fields) => log('WARNING', message, fields),
-  error: (message, fields) => log('ERROR', message, fields),
-};
+const withLevel =
+  (severity) =>
+  /**
+   * Log at a fixed severity.
+   * @param {string} message human-readable message
+   * @param {object} [fields] extra structured fields
+   */
+  (message, fields) =>
+    log(severity, message, fields);
+
+module.exports = { info: withLevel('INFO'), warn: withLevel('WARNING'), error: withLevel('ERROR') };

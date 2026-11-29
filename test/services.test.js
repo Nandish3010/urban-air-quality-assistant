@@ -3,7 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createRateLimiter } = require('../src/rateLimiter');
 const { fetchAirQuality } = require('../src/airQuality');
-const { askGemini } = require('../src/vertex');
+const { askGemini, getVertexUrl, resetTokenCache } = require('../src/vertex');
+const { goodAdvice: advice, sampleInput: input } = require('./fixtures');
 
 const jsonResponse = (body, ok = true) => ({
   ok,
@@ -11,17 +12,6 @@ const jsonResponse = (body, ok = true) => ({
   json: async () => body,
   text: async () => String(body),
 });
-const tip = { title: 't', action: 'a', impact: 'i' };
-const advice = {
-  summary: 's',
-  risk_level: 'High',
-  impact_summary: 'x',
-  daily_routines: [tip],
-  indoor_hacks: [tip],
-  alternatives: [{ instead_of: 'a', switch_to: 'b', impact: 'c' }],
-};
-const input = { city: 'Delhi', homeType: 'apartment', commute: 'car', household: '', health: '', notes: '' };
-
 test('rate limiter blocks after max and recovers after the window', () => {
   let clock = 0;
   const allow = createRateLimiter({ windowMs: 1000, max: 2 }, () => clock);
@@ -77,6 +67,7 @@ test('askGemini rejects malformed model output and upstream errors', async () =>
 });
 
 test('askGemini falls back to the Cloud Run metadata server and caches the token', async () => {
+  resetTokenCache();
   delete process.env.VERTEX_ACCESS_TOKEN;
   delete process.env.GOOGLE_CLOUD_PROJECT;
   const calls = [];
@@ -93,11 +84,35 @@ test('askGemini falls back to the Cloud Run metadata server and caches the token
   assert.strictEqual(calls.filter((url) => url.endsWith('/token')).length, 1);
 });
 
-test('askGemini surfaces metadata server failures', async () => {
+test('getVertexUrl uses the configured project and surfaces metadata failures', async () => {
   delete process.env.VERTEX_ACCESS_TOKEN;
   process.env.GOOGLE_CLOUD_PROJECT = 'demo-project';
-  const { getVertexUrl } = require('../src/vertex');
   assert.match(await getVertexUrl(async () => jsonResponse({}, false)), /demo-project/);
   delete process.env.GOOGLE_CLOUD_PROJECT;
   await assert.rejects(() => getVertexUrl(async () => jsonResponse({}, false)), /metadata/);
+});
+
+test('askGemini reports a clear error when the model returns no content', async () => {
+  process.env.VERTEX_ACCESS_TOKEN = 'test-token';
+  process.env.GOOGLE_CLOUD_PROJECT = 'demo-project';
+  const blocked = async () => jsonResponse({ candidates: [{ finishReason: 'SAFETY' }] });
+  await assert.rejects(() => askGemini(input, null, blocked), /no content \(finish: SAFETY\)/);
+  await assert.rejects(() => askGemini(input, null, async () => jsonResponse({})), /finish: unknown/);
+});
+
+test('metadata token without access_token is rejected', async () => {
+  resetTokenCache();
+  delete process.env.VERTEX_ACCESS_TOKEN;
+  process.env.GOOGLE_CLOUD_PROJECT = 'demo-project';
+  await assert.rejects(() => askGemini(input, null, async () => jsonResponse({})), /no access token/);
+});
+
+test('rate limiter sweeps stale keys once the window has passed', () => {
+  let clock = 0;
+  const allow = createRateLimiter({ windowMs: 1000, max: 1 }, () => clock);
+  assert.strictEqual(allow('x'), true);
+  assert.strictEqual(allow('x'), false);
+  clock = 5000;
+  assert.strictEqual(allow('y'), true);
+  assert.strictEqual(allow('x'), true);
 });
