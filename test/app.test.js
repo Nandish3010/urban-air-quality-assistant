@@ -92,3 +92,22 @@ test('non-GET requests to static routes return 404', async (t) => {
   t.after(close);
   assert.strictEqual((await fetch(`${base}/`, { method: 'POST', body: '{}' })).status, 404);
 });
+
+test('GET /api/options exposes the shared option lists', async (t) => {
+  const { base, close } = await start({});
+  t.after(close);
+  const options = await (await fetch(`${base}/api/options`)).json();
+  assert.ok(options.homeTypes.includes('apartment'));
+  assert.ok(options.commuteModes.includes(options.defaultCommute));
+  assert.strictEqual(options.maxFieldLength, 300);
+});
+
+test('serves every frontend module', async (t) => {
+  const { base, close } = await start({});
+  t.after(close);
+  for (const file of ['main', 'render', 'viewModel', 'options', 'dom']) {
+    const response = await fetch(`${base}/js/${file}.mjs`);
+    assert.strictEqual(response.status, 200, file);
+    assert.match(response.headers.get('content-type'), /javascript/);
+  }
+});

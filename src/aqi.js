@@ -1,5 +1,6 @@
 'use strict';
 
+/** @type {[number, string][]} upper bound and label of each AQI band */
 const AQI_BANDS = [
   [50, 'Good'],
   [100, 'Moderate'],

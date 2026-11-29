@@ -1,7 +1,10 @@
 import { renderResults, renderStatus, renderError } from './render.mjs';
+import { applyOptions } from './options.mjs';
+import { byId } from './dom.mjs';
 
 const FIELD_IDS = ['city', 'homeType', 'commute', 'household', 'health', 'notes'];
 const API_PATH = '/api/advice';
+const OPTIONS_PATH = '/api/options';
 const LOADING_MESSAGE = 'Checking live air quality and building your plan…';
 
 /**
@@ -9,7 +12,7 @@ const LOADING_MESSAGE = 'Checking live air quality and building your plan…';
  * @returns {Record<string, string>} field values by id
  */
 function readForm() {
-  return Object.fromEntries(FIELD_IDS.map((id) => [id, document.getElementById(id).value]));
+  return Object.fromEntries(FIELD_IDS.map((id) => [id, /** @type {HTMLInputElement} */ (byId(id)).value]));
 }
 
 /**
@@ -26,6 +29,16 @@ async function requestAdvice() {
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Something went wrong.');
   return data;
+}
+
+/** Load option lists from the server; the static fallback options stay if this fails. */
+async function loadOptions() {
+  try {
+    const response = await fetch(OPTIONS_PATH);
+    if (response.ok) applyOptions(document, await response.json());
+  } catch {
+    /* keep the static fallback options */
+  }
 }
 
 /**
@@ -46,16 +59,17 @@ function init({ form, results, button }) {
     try {
       renderResults(results, await requestAdvice());
     } catch (err) {
-      renderError(results, err.message);
-      document.getElementById('city').focus();
+      renderError(results, err instanceof Error ? err.message : String(err));
+      byId('city').focus();
     } finally {
       setBusy(false);
     }
   });
 }
 
+loadOptions();
 init({
-  form: document.getElementById('form'),
-  results: document.getElementById('results'),
-  button: document.getElementById('go'),
+  form: /** @type {HTMLFormElement} */ (byId('form')),
+  results: byId('results'),
+  button: /** @type {HTMLButtonElement} */ (byId('go')),
 });

@@ -23,6 +23,7 @@ const tipSchema = (fields) => ({
   items: { type: 'OBJECT', properties: Object.fromEntries(fields.map((f) => [f, STRING])), required: fields },
 });
 
+/** @type {{type: string, properties: Record<string, any>, required: string[]}} */
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {

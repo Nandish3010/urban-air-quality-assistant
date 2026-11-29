@@ -82,10 +82,10 @@ function buildRequestBody(input, air) {
  * @throws {Error} when the model returned no content (e.g. blocked)
  */
 function extractAdviceText(data) {
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text)
-    throw new Error(`Gemini returned no content (finish: ${data?.candidates?.[0]?.finishReason ?? 'unknown'})`);
-  return text;
+  const candidate = (data && data.candidates && data.candidates[0]) || {};
+  const part = (candidate.content && candidate.content.parts && candidate.content.parts[0]) || {};
+  if (!part.text) throw new Error(`Gemini returned no content (finish: ${candidate.finishReason || 'unknown'})`);
+  return part.text;
 }
 
 /**

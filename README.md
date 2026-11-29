@@ -40,9 +40,10 @@
 
 ```
 public/            index.html, styles.css (no inline scripts or styles)
-public/js/         main.mjs (controller), render.mjs (DOM), viewModel.mjs (pure mapping)
+public/js/         main.mjs (controller), render.mjs (DOM), viewModel.mjs (pure mapping),
+                   options.mjs (form options from /api/options), dom.mjs (typed lookup)
 server.js          entry point
-src/config.js      all constants and env config
+src/config.js      all constants and env config (single source of truth, also served to the UI)
 src/app.js         routes (dependency-injected, so fully testable offline)
 src/http.js        JSON helpers, static whitelist, security headers
 src/validation.js  input sanitising and allow-lists
@@ -52,15 +53,15 @@ src/airQuality.js  geocoding + live AQI client
 src/advice.js      validates model output before it reaches the UI
 src/rateLimiter.js per-IP sliding window limiter
 src/logger.js      structured JSON logs (Cloud Logging compatible; no user text is logged)
-test/              33 tests, ~100% line coverage on `src/`
+test/              40 tests, ~100% line coverage on `src/`
 ```
 
 ## Quality attributes
 
-- **Code quality:** small single-purpose modules, JSDoc on every function, constants in one config file, ESLint + Prettier + EditorConfig, GitHub Actions CI (lint + tests).
+- **Code quality:** small single-purpose modules, JSDoc on every function, constants in one config file, ESLint (JSDoc required, max 40 lines per function, complexity <= 10) + Prettier + EditorConfig, strict TypeScript `checkJs` type-checking over the JSDoc types (`npm run typecheck`), GitHub Actions CI (lint + typecheck + tests). Form options (home types, commute modes, length limits) live only in `src/config.js` and are served to the UI via `/api/options`.
 - **Security:** no secrets anywhere (service-account auth, no API keys); allow-listed and length-capped input with control characters stripped; 10 KB body limit (413 above it); per-client rate limit (keyed on the rightmost `X-Forwarded-For` entry, which Cloud Run's front end sets); strict CSP with no `unsafe-inline`, plus HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`; static files served from a fixed whitelist (no path traversal); the UI uses `textContent` only; model output is schema-validated server-side and user fields are passed to the model as a JSON `USER_DATA` object that the system instruction says to treat strictly as data (mitigates, but cannot fully rule out, prompt injection); upstream errors are never leaked to the client; upstream calls have timeouts; non-root container.
 - **Efficiency:** zero runtime dependencies, 256 MiB container, `thinkingBudget: 0` for low latency, cached OAuth token, pruned rate-limiter memory, cached static assets.
-- **Testing:** `npm test` runs 33 tests with Node's built-in runner and mocked network (validation, prompt, schema checks, rate limiter, AQI client, Vertex client incl. metadata/token caching, HTTP routes, headers, 400/429/502 paths). `npm run coverage` reports ~100% line coverage on `src/` (the browser DOM modules are not unit-tested; their pure view-model is).
+- **Testing:** `npm test` runs 40 tests with Node's built-in runner and mocked network (validation, prompt, schema checks, rate limiter, AQI client, Vertex client incl. metadata/token caching, HTTP routes, headers, 400/429/502 paths). `npm run coverage` reports ~100% line coverage on `src/` (browser modules are tested against jsdom, including an XSS-escaping test).
 - **Accessibility:** semantic landmarks, explicit labels, skip link, `aria-live` results region with focus management, `role="alert"`/`status` messages, 44 px touch targets, visible focus rings, higher-contrast palette in light and dark, `prefers-reduced-motion`, responsive layout.
 
 ## Run locally
@@ -69,7 +70,7 @@ test/              33 tests, ~100% line coverage on `src/`
 export GOOGLE_CLOUD_PROJECT=<your-project>
 export VERTEX_ACCESS_TOKEN=$(gcloud auth print-access-token)
 npm start          # http://localhost:8080
-npm install && npm run lint && npm test
+npm install && npm run verify   # lint + typecheck + tests
 ```
 
 ## Deploy

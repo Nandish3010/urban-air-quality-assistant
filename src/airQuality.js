@@ -2,6 +2,7 @@
 
 const { GEOCODE_URL, AIR_URL, UPSTREAM_TIMEOUT_MS } = require('./config');
 const logger = require('./logger');
+const { errorMessage } = require('./errors');
 
 /**
  * Fetch JSON with a timeout.
@@ -32,7 +33,7 @@ async function fetchAirQuality(city, fetchImpl = fetch) {
     const place = [spot.name, spot.admin1, spot.country].filter(Boolean).join(', ');
     return { place, aqi: current.us_aqi, pm25: current.pm2_5, pm10: current.pm10 };
   } catch (err) {
-    logger.warn('air quality lookup failed', { reason: err.message });
+    logger.warn('air quality lookup failed', { reason: errorMessage(err) });
     return null;
   }
 }

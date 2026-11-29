@@ -15,11 +15,12 @@ const isText = (value) => typeof value === 'string' && value.length > 0;
 
 /**
  * Check that a model response has the exact shape the UI expects (derived from the response schema).
- * @param {unknown} advice parsed model output
+ * @param {unknown} value parsed model output
  * @returns {boolean} true when every required field is present and well typed
  */
-function isValidAdvice(advice) {
-  if (!advice || typeof advice !== 'object') return false;
+function isValidAdvice(value) {
+  if (!value || typeof value !== 'object') return false;
+  const advice = /** @type {Record<string, any>} */ (value);
   if (!TEXT_KEYS.every((key) => isText(advice[key]))) return false;
   const riskLevels = properties.risk_level.enum;
   if (!riskLevels.includes(advice.risk_level)) return false;

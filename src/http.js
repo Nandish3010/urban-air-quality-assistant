@@ -25,6 +25,8 @@ const STATIC_ROUTES = {
   '/js/main.mjs': 'js/main.mjs',
   '/js/render.mjs': 'js/render.mjs',
   '/js/viewModel.mjs': 'js/viewModel.mjs',
+  '/js/options.mjs': 'js/options.mjs',
+  '/js/dom.mjs': 'js/dom.mjs',
 };
 
 /** Error thrown when a request body exceeds the size limit. */

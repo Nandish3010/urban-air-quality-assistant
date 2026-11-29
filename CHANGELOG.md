@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- Strict TypeScript checkJs, JSDoc/size/complexity lint rules, jsdom DOM tests, `/api/options` single source of truth for form options.
+
 ## 1.3.0
 
 - Risk level is an enum; user data fenced as JSON in the prompt; token and env handling centralised.

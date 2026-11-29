@@ -25,7 +25,7 @@ function cleanText(value) {
  * @returns {string} an allowed value
  */
 function pickAllowed(value, allowed, fallback) {
-  return allowed.includes(value) ? value : fallback;
+  return typeof value === 'string' && allowed.includes(value) ? value : fallback;
 }
 
 /**
