@@ -6,7 +6,7 @@
 
 ## Chosen vertical / persona
 
-**Urban air quality advisor for households.** The user is a family member in a smoggy city (parent, caregiver, student, shared-housing resident). They want practical, affordable guidance for *their* situation, and they want to understand *why* each choice matters.
+**Urban air quality advisor for households.** The user is a family member in a smoggy city (parent, caregiver, student, shared-housing resident). They want practical, affordable guidance for _their_ situation, and they want to understand _why_ each choice matters.
 
 ## How it works
 
@@ -29,28 +29,45 @@
 
 ## Google services used
 
-| Service | Role |
-|---|---|
-| Gemini 2.5 Flash (Vertex AI) | Generates the personalised, structured plan |
-| Cloud Run | Hosts the container, scales to zero |
-| Cloud Build / Artifact Registry | Builds the image from source |
-| Service account (ADC) | Keyless auth to Vertex AI: no API keys in code or env |
+| Service                         | Role                                                  |
+| ------------------------------- | ----------------------------------------------------- |
+| Gemini 2.5 Flash (Vertex AI)    | Generates the personalised, structured plan           |
+| Cloud Run                       | Hosts the container, scales to zero                   |
+| Cloud Build / Artifact Registry | Builds the image from source                          |
+| Service account (ADC)           | Keyless auth to Vertex AI: no API keys in code or env |
 
-## Code quality, security, efficiency, testing, accessibility
+## Architecture
 
-- **Structure:** `server.js` (HTTP, Vertex + AQI calls), `lib.js` (validation, prompt, schema; pure and testable), `public/index.html` (UI).
-- **Security:** no secrets in the repo (keyless service-account auth); input validated, length-capped and control characters stripped; body size limit (10 KB); per-IP rate limit; strict Content-Security-Policy; the UI only uses `textContent` (never `innerHTML`), so model output cannot inject markup; container runs as non-root.
-- **Efficiency:** zero npm dependencies, 256 MiB container, `thinkingBudget: 0` for low latency, token caching, max 3 instances.
-- **Testing:** `npm test` (Node built-in test runner) covers validation, sanitising, AQI categories, prompt building and the HTTP routes.
-- **Accessibility:** semantic landmarks and labels, skip link, `aria-live` results region with focus management, visible focus rings, light/dark via `prefers-color-scheme`, responsive layout, no colour-only meaning.
+```
+public/            index.html, styles.css, app.js   (no inline scripts or styles)
+server.js          entry point
+src/config.js      all constants and env config
+src/app.js         routes (dependency-injected, so fully testable offline)
+src/http.js        JSON helpers, static whitelist, security headers
+src/validation.js  input sanitising and allow-lists
+src/prompt.js      system instruction, response schema, prompt builder
+src/vertex.js      keyless Vertex AI client (metadata-server token, cached)
+src/airQuality.js  geocoding + live AQI client
+src/advice.js      validates model output before it reaches the UI
+src/rateLimiter.js per-IP sliding window limiter
+test/              21 tests, ~99% line coverage
+```
+
+## Quality attributes
+
+- **Code quality:** small single-purpose modules, JSDoc on every function, constants in one config file, ESLint + Prettier + EditorConfig, GitHub Actions CI (lint + tests).
+- **Security:** no secrets anywhere (service-account auth, no API keys); allow-listed and length-capped input with control characters stripped; 10 KB body limit; per-IP rate limit; strict CSP with no `unsafe-inline`, plus HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`; static files served from a fixed whitelist (no path traversal); the UI uses `textContent` only; model output is schema-validated server-side and the prompt treats user fields as data; upstream errors are never leaked to the client; upstream calls have timeouts; non-root container.
+- **Efficiency:** zero runtime dependencies, 256 MiB container, `thinkingBudget: 0` for low latency, cached OAuth token, pruned rate-limiter memory, cached static assets.
+- **Testing:** `npm test` runs 21 tests with Node's built-in runner and mocked network (validation, prompt, schema checks, rate limiter, AQI client, Vertex client incl. metadata/token caching, HTTP routes, headers, 400/429/502 paths). `npm run coverage` reports ~99% line coverage.
+- **Accessibility:** semantic landmarks, explicit labels, skip link, `aria-live` results region with focus management, `role="alert"`/`status` messages, 44 px touch targets, visible focus rings, higher-contrast palette in light and dark, `prefers-reduced-motion`, responsive layout.
 
 ## Run locally
 
 ```bash
 export GOOGLE_CLOUD_PROJECT=<your-project>
 export VERTEX_ACCESS_TOKEN=$(gcloud auth print-access-token)
-npm start        # http://localhost:8080
-npm test
+npm start          # http://localhost:8080
+npm install && npm run lint && npm test
 ```
 
 ## Deploy
@@ -59,6 +76,7 @@ npm test
 gcloud run deploy urban-air-assistant --source . --region us-central1 \
   --allow-unauthenticated --set-env-vars GOOGLE_CLOUD_PROJECT=<your-project>
 ```
+
 The Cloud Run service account needs the `Vertex AI User` role (the default compute account has it in most projects).
 
 ## Assumptions

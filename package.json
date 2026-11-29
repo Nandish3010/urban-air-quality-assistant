@@ -1,12 +1,23 @@
 {
   "name": "urban-air-quality-assistant",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "GenAI assistant that turns local air quality into low-emission daily routines, indoor air hacks and sustainable alternatives.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "coverage": "node --test --experimental-test-coverage test/*.test.js",
+    "lint": "eslint .",
+    "format": "prettier --write ."
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
+    "prettier": "^3.0.0"
+  },
   "license": "MIT"
 }

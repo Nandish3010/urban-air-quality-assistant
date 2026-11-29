@@ -1,0 +1,153 @@
+:root {
+  --bg: #f4f7f6;
+  --card: #fff;
+  --ink: #14231f;
+  --muted: #3f524c;
+  --brand: #0b6b4f;
+  --brand-ink: #fff;
+  --line: #9fb3ac;
+  --warn: #8a3b00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1815;
+    --card: #18241f;
+    --ink: #e8f1ee;
+    --muted: #b4c5bf;
+    --brand: #52d1a3;
+    --brand-ink: #06251b;
+    --line: #4d655d;
+    --warn: #ffb877;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+.skip {
+  position: absolute;
+  left: -999px;
+}
+.skip:focus {
+  left: 8px;
+  top: 8px;
+  background: var(--card);
+  padding: 8px;
+  z-index: 9;
+}
+header,
+main {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 16px;
+}
+h1 {
+  font-size: 1.6rem;
+  margin: 0.2em 0;
+}
+h2 {
+  font-size: 1.15rem;
+  margin: 1.2em 0 0.4em;
+}
+.lead {
+  color: var(--muted);
+  margin-top: 0;
+}
+form,
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+.grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.field {
+  margin-top: 12px;
+}
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+button {
+  margin-top: 14px;
+  padding: 12px 20px;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 700;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: var(--brand-ink);
+  cursor: pointer;
+}
+button[disabled] {
+  opacity: 0.7;
+  cursor: wait;
+}
+.aqi {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.aqi strong {
+  font-size: 2rem;
+}
+.impact {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin: 0.2em 0 0;
+}
+ul.list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+ul.list li {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--card);
+}
+.error {
+  color: var(--warn);
+  font-weight: 700;
+}
+.note {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
