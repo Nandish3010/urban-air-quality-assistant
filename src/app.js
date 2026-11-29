@@ -44,7 +44,7 @@ function createApp({
   return http.createServer((req, res) => {
     const urlPath = (req.url || '/').split('?')[0];
     if (req.method === 'POST' && urlPath === '/api/advice') return handleAdvice(req, res);
-    if (req.method === 'GET' && urlPath === '/healthz') return sendJson(res, 200, { ok: true });
+    if (req.method === 'GET' && urlPath === '/api/health') return sendJson(res, 200, { ok: true });
     if (req.method === 'GET' && serveStatic(urlPath, res)) return undefined;
     return sendJson(res, 404, { error: 'Not found' });
   });
