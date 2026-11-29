@@ -7,6 +7,7 @@ const { fetchAirQuality } = require('./airQuality');
 const { askGemini } = require('./vertex');
 const { createRateLimiter } = require('./rateLimiter');
 const { sendJson, readJson, serveStatic } = require('./http');
+const logger = require('./logger');
 
 /**
  * Build the HTTP server. Dependencies are injectable so routes can be tested without the network.
@@ -36,7 +37,7 @@ function createApp({
       const advice = await getAdvice(checked.value, air);
       return sendJson(res, 200, { air, advice });
     } catch (err) {
-      console.error('advice failed:', err.message);
+      logger.error('advice failed', { reason: err.message });
       return sendJson(res, 502, { error: 'Could not generate advice right now. Please try again.' });
     }
   }

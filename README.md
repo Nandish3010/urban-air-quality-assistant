@@ -39,7 +39,8 @@
 ## Architecture
 
 ```
-public/            index.html, styles.css, app.js   (no inline scripts or styles)
+public/            index.html, styles.css (no inline scripts or styles)
+public/js/         main.mjs (controller), render.mjs (DOM), viewModel.mjs (pure mapping)
 server.js          entry point
 src/config.js      all constants and env config
 src/app.js         routes (dependency-injected, so fully testable offline)
@@ -50,7 +51,8 @@ src/vertex.js      keyless Vertex AI client (metadata-server token, cached)
 src/airQuality.js  geocoding + live AQI client
 src/advice.js      validates model output before it reaches the UI
 src/rateLimiter.js per-IP sliding window limiter
-test/              21 tests, ~99% line coverage
+src/logger.js      structured JSON logs (Cloud Logging compatible)
+test/              24 tests, ~99% line coverage
 ```
 
 ## Quality attributes
@@ -58,7 +60,7 @@ test/              21 tests, ~99% line coverage
 - **Code quality:** small single-purpose modules, JSDoc on every function, constants in one config file, ESLint + Prettier + EditorConfig, GitHub Actions CI (lint + tests).
 - **Security:** no secrets anywhere (service-account auth, no API keys); allow-listed and length-capped input with control characters stripped; 10 KB body limit; per-IP rate limit; strict CSP with no `unsafe-inline`, plus HSTS, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`; static files served from a fixed whitelist (no path traversal); the UI uses `textContent` only; model output is schema-validated server-side and the prompt treats user fields as data; upstream errors are never leaked to the client; upstream calls have timeouts; non-root container.
 - **Efficiency:** zero runtime dependencies, 256 MiB container, `thinkingBudget: 0` for low latency, cached OAuth token, pruned rate-limiter memory, cached static assets.
-- **Testing:** `npm test` runs 21 tests with Node's built-in runner and mocked network (validation, prompt, schema checks, rate limiter, AQI client, Vertex client incl. metadata/token caching, HTTP routes, headers, 400/429/502 paths). `npm run coverage` reports ~99% line coverage.
+- **Testing:** `npm test` runs 24 tests with Node's built-in runner and mocked network (validation, prompt, schema checks, rate limiter, AQI client, Vertex client incl. metadata/token caching, HTTP routes, headers, 400/429/502 paths). `npm run coverage` reports ~99% line coverage.
 - **Accessibility:** semantic landmarks, explicit labels, skip link, `aria-live` results region with focus management, `role="alert"`/`status` messages, 44 px touch targets, visible focus rings, higher-contrast palette in light and dark, `prefers-reduced-motion`, responsive layout.
 
 ## Run locally

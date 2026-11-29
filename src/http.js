@@ -8,7 +8,7 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
 };
 const SECURITY_HEADERS = {
   'Content-Security-Policy':
@@ -57,7 +57,13 @@ function readJson(req) {
   });
 }
 
-const STATIC_ROUTES = { '/': 'index.html', '/styles.css': 'styles.css', '/app.js': 'app.js' };
+const STATIC_ROUTES = {
+  '/': 'index.html',
+  '/styles.css': 'styles.css',
+  '/js/main.mjs': 'js/main.mjs',
+  '/js/render.mjs': 'js/render.mjs',
+  '/js/viewModel.mjs': 'js/viewModel.mjs',
+};
 
 /**
  * Serve one of the whitelisted static files (no path traversal possible).

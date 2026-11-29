@@ -28,7 +28,7 @@ test('serves static files with security headers and a healthcheck', async (t) =>
   assert.match(page.headers.get('content-security-policy'), /default-src 'none'/);
   assert.doesNotMatch(page.headers.get('content-security-policy'), /unsafe-inline/);
   assert.strictEqual(page.headers.get('x-content-type-options'), 'nosniff');
-  assert.strictEqual((await fetch(`${base}/app.js`)).status, 200);
+  assert.strictEqual((await fetch(`${base}/js/main.mjs`)).status, 200);
   assert.strictEqual((await fetch(`${base}/styles.css`)).status, 200);
   assert.strictEqual((await fetch(`${base}/api/health`)).status, 200);
 });
