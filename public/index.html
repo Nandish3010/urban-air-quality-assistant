@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'">
+<title>Urban Air Quality Assistant</title>
+<style>
+:root{--bg:#f4f7f6;--card:#fff;--ink:#14231f;--muted:#4a5d57;--brand:#0b6b4f;--brand-ink:#fff;--line:#cfdad6;--warn:#8a3b00}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1815;--card:#18241f;--ink:#e8f1ee;--muted:#a9bbb5;--brand:#52d1a3;--brand-ink:#06251b;--line:#2c3d37;--warn:#ffb877}}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--card);padding:8px;z-index:9}
+header,main{max-width:860px;margin:0 auto;padding:16px}
+h1{font-size:1.6rem;margin:.2em 0}h2{font-size:1.15rem;margin:1.2em 0 .4em}
+.lead{color:var(--muted);margin-top:0}
+form,.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.field{margin-top:12px}
+label{display:block;font-weight:600;margin-bottom:4px}
+input,select,textarea{width:100%;padding:10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+button{margin-top:14px;padding:12px 20px;font:inherit;font-weight:700;border:0;border-radius:8px;background:var(--brand);color:var(--brand-ink);cursor:pointer}
+button[disabled]{opacity:.6;cursor:wait}
+.aqi{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.aqi strong{font-size:2rem}
+.impact{color:var(--muted);font-size:.95rem;margin:.2em 0 0}
+ul.list{list-style:none;padding:0;display:grid;gap:10px}
+ul.list li{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card)}
+.error{color:var(--warn);font-weight:600}
+.note{font-size:.85rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<a class="skip" href="#results">Skip to results</a>
+<header>
+  <h1>Urban Air Quality Assistant</h1>
+  <p class="lead">Smog-season guidance for your family: low-emission routines, indoor air hacks and greener swaps, with the impact of each choice explained.</p>
+</header>
+<main>
+  <form id="form" aria-describedby="privacy">
+    <div class="grid">
+      <div><label for="city">City or area (required)</label><input id="city" name="city" required minlength="2" maxlength="300" autocomplete="address-level2" placeholder="e.g. Delhi, Lahore, Beijing"></div>
+      <div><label for="homeType">Home type</label>
+        <select id="homeType"><option>apartment</option><option>independent house</option><option>shared room / PG</option><option>other</option></select></div>
+      <div><label for="commute">Main commute</label>
+        <select id="commute"><option>car</option><option>two-wheeler</option><option selected>public transport</option><option>cycle / walk</option><option>work from home</option></select></div>
+      <div><label for="household">Household</label><input id="household" maxlength="300" placeholder="e.g. 2 adults, 1 child, 1 grandparent"></div>
+    </div>
+    <div class="field"><label for="health">Health considerations</label><input id="health" maxlength="300" placeholder="e.g. asthma, newborn (optional)"></div>
+    <div class="field"><label for="notes">Anything else about your lifestyle?</label><textarea id="notes" rows="2" maxlength="300" placeholder="e.g. cook with LPG, no balcony, tight budget"></textarea></div>
+    <button id="go" type="submit">Get my air plan</button>
+    <p id="privacy" class="note">Your inputs are sent to our server and Google Gemini only to generate this plan. Nothing is stored.</p>
+  </form>
+  <div id="results" tabindex="-1" aria-live="polite" aria-busy="false"></div>
+</main>
+<script>
+const FIELD_IDS = ['city', 'homeType', 'commute', 'household', 'health', 'notes'];
+const form = document.getElementById('form');
+const results = document.getElementById('results');
+const button = document.getElementById('go');
+
+/** Create an element with text content (never innerHTML, so model output cannot inject markup). */
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+/** Render a titled list of {heading, detail, impact} cards. */
+function renderList(title, items) {
+  const section = el('section');
+  section.append(el('h2', title));
+  const list = el('ul', undefined, 'list');
+  for (const item of items) {
+    const li = el('li');
+    li.append(el('strong', item.heading), el('div', item.detail), el('p', 'Impact: ' + item.impact, 'impact'));
+    list.append(li);
+  }
+  section.append(list);
+  return section;
+}
+
+/** Render the advice returned by the API. */
+function renderResults({ air, advice }) {
+  results.replaceChildren();
+  const head = el('div', undefined, 'card');
+  const aqi = el('div', undefined, 'aqi');
+  if (air) aqi.append(el('strong', 'AQI ' + air.aqi), el('span', `${air.place} · PM2.5 ${air.pm25} µg/m³`));
+  aqi.append(el('span', 'Risk: ' + advice.risk_level));
+  head.append(aqi, el('p', advice.summary));
+  if (!air) head.append(el('p', 'Live air data was unavailable, so this plan assumes typical winter smog.', 'note'));
+  const swaps = advice.alternatives.map((a) => ({ heading: 'Instead of ' + a.instead_of, detail: a.switch_to, impact: a.impact }));
+  const asCards = (items) => items.map((i) => ({ heading: i.title, detail: i.action, impact: i.impact }));
+  results.append(head,
+    renderList('Low-emission daily routines', asCards(advice.daily_routines)),
+    renderList('Indoor air quality hacks', asCards(advice.indoor_hacks)),
+    renderList('Sustainable alternatives', swaps),
+    el('h2', 'Your overall impact'), el('div', advice.impact_summary, 'card'),
+    el('p', 'Impact figures are estimates. This is general guidance, not medical advice; see a doctor for symptoms.', 'note'));
+  results.focus();
+}
+
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  button.disabled = true;
+  results.setAttribute('aria-busy', 'true');
+  results.replaceChildren(el('p', 'Checking live air quality and building your plan…'));
+  const body = Object.fromEntries(FIELD_IDS.map((id) => [id, document.getElementById(id).value]));
+  try {
+    const response = await fetch('/api/advice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Something went wrong.');
+    renderResults(data);
+  } catch (err) {
+    results.replaceChildren(el('p', err.message, 'error'));
+  } finally {
+    button.disabled = false;
+    results.setAttribute('aria-busy', 'false');
+  }
+});
+</script>
+</body>
+</html>
